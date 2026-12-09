@@ -16,6 +16,8 @@
     "*.podspec",
     "Package.swift",
     "scripts/write-hyper-sdk-version.js",
+    "scripts/hyper-sdk-spm.rb",
+    "scripts/hyper-sdk-version.rb",
     "!lib/typescript/example",
     "!ios/build",
     "!android/build",

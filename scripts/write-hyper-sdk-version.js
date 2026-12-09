@@ -14,18 +14,32 @@ const BASE_HYPER_SDK_VERSION = ownPackageJson.hyperSdkIOSVersion;
 const packageSwiftPath = path.join(__dirname, '..', 'Package.swift');
 const versionLinePattern = /var hyperSdkVersion: Version = "[^"]+"/;
 
+// HyperSDK versions are published under two spellings:
+//   CocoaPods: X.Y.Z and X.Y.Z.N     (e.g. 2.2.10, 2.2.10.1)
+//   SPM:       X.Y.Z and X.Y.Z-rc.N  (e.g. 2.2.10, 2.2.10-rc.1)
+// X.Y.Z.N and X.Y.Z-rc.N are the same release, a patch published *after*
+// X.Y.Z (so not a semver pre-release). Either spelling is accepted in
+// hyperSdkIOSVersion; versions compare as [X, Y, Z, N] and Package.swift gets
+// the SPM spelling. Keep in sync with scripts/hyper-sdk-version.rb.
+const VERSION_PATTERN = /^\s*v?(\d+)\.(\d+)\.(\d+)(?:(?:\.|-rc\.)(\d+))?\s*$/;
+
+function parseVersion(version) {
+  const match = VERSION_PATTERN.exec(String(version));
+  return match ? match.slice(1).map((part) => Number(part || 0)) : null;
+}
+
 function compareVersions(a, b) {
-  const partsA = a.split(/[.-]/).map((p) => (Number.isNaN(Number(p)) ? p : Number(p)));
-  const partsB = b.split(/[.-]/).map((p) => (Number.isNaN(Number(p)) ? p : Number(p)));
-  const length = Math.max(partsA.length, partsB.length);
-  for (let i = 0; i < length; i++) {
-    const partA = partsA[i] ?? 0;
-    const partB = partsB[i] ?? 0;
-    if (partA === partB) continue;
-    if (typeof partA === 'number' && typeof partB === 'number') return partA - partB;
-    return String(partA).localeCompare(String(partB));
+  const partsA = parseVersion(a);
+  const partsB = parseVersion(b);
+  for (let i = 0; i < 4; i++) {
+    if (partsA[i] !== partsB[i]) return partsA[i] - partsB[i];
   }
   return 0;
+}
+
+function toSpmVersion(version) {
+  const [x, y, z, n] = parseVersion(version);
+  return n === 0 ? `${x}.${y}.${z}` : `${x}.${y}.${z}-rc.${n}`;
 }
 
 function resolveEffectiveVersion() {
@@ -33,9 +47,12 @@ function resolveEffectiveVersion() {
     const appDir = process.env.INIT_CWD || process.cwd();
     const appPackageJson = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'));
     const overrideVersion = appPackageJson.hyperSdkIOSVersion;
-    if (typeof overrideVersion === 'string' && overrideVersion.length > 0 &&
-        compareVersions(overrideVersion, BASE_HYPER_SDK_VERSION) > 0) {
-      return overrideVersion;
+    if (typeof overrideVersion === 'string' && overrideVersion.length > 0) {
+      if (!parseVersion(overrideVersion)) {
+        console.warn(`[hyper-sdk-react] Ignoring hyperSdkIOSVersion "${overrideVersion}": expected X.Y.Z, X.Y.Z.N or X.Y.Z-rc.N.`);
+      } else if (compareVersions(overrideVersion, BASE_HYPER_SDK_VERSION) > 0) {
+        return overrideVersion;
+      }
     }
   } catch (e) {
     // No app package.json found / unreadable / no override — fall through to base.
@@ -43,7 +60,7 @@ function resolveEffectiveVersion() {
   return BASE_HYPER_SDK_VERSION;
 }
 
-const effectiveVersion = resolveEffectiveVersion();
+const effectiveVersion = toSpmVersion(resolveEffectiveVersion());
 const packageSwiftContents = fs.readFileSync(packageSwiftPath, 'utf8');
 const updatedContents = packageSwiftContents.replace(
   versionLinePattern,
