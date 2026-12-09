@@ -68,6 +68,29 @@ pod install
 
 Note: This version is just for explanatory purposes and may change in future. Contact Juspay support team for the latest SDK version.
 
+Patch releases are published as `X.Y.Z.N` on CocoaPods and `X.Y.Z-rc.N` on Swift Package Manager (for example `2.2.10.1` and `2.2.10-rc.1` are the same release). `hyperSdkIOSVersion` accepts either spelling, and the plugin uses the right one for each package manager.
+
+**Using HyperSDK from Swift Package Manager in a CocoaPods app**
+
+HyperSDK releases up to `2.2.10.1` are published on both CocoaPods and Swift Package Manager. Releases from `2.2.10.2` onwards are published only on Swift Package Manager. CocoaPods apps keep running `pod install` as usual. `hyper-sdk-react.podspec` declares HyperSDK as a Swift package instead of depending on the `HyperSDK` pod when either:
+
+- your `package.json` sets `"useHyperSdkSPM": true`, or
+- the effective `hyperSdkIOSVersion` is `2.2.10.2` or higher (SPM is then used even if `useHyperSdkSPM` is `false`).
+
+```json
+  {
+    ....
+    "hyperSdkIOSVersion": "2.2.10",
+    "useHyperSdkSPM": true
+  }
+```
+
+Swift Package Manager only has releases that were tagged on [hypersdk-ios](https://github.com/juspay/hypersdk-ios/tags), so check that your version is listed there before setting `useHyperSdkSPM`.
+
+- Requires React Native 0.75 or above. On older versions `useHyperSdkSPM` is ignored (with a warning) and the `HyperSDK` pod is used. Versions `2.2.10.2` and above fail `pod install` with an error, since they aren't on CocoaPods.
+- Don't add `hypersdk-ios` to your app target yourself. The plugin already links and embeds it, and linking it twice causes duplicate symbol errors.
+- Assets: `Pods/HyperSDK/Fuse.rb` doesn't exist in this mode. Use the scheme pre-action from the [Swift Package Manager section](#ios-swift-package-manager) below instead of the Podfile `post_install` snippet.
+
 #### **Dynamic Assets iOS**
 
 Change the `hyperSdkIOSVersion` to `2.2.2` (This version is just for explanatory purposes and may change in future. Contact Juspay support team for the latest SDK version).
@@ -122,7 +145,7 @@ Place a `MerchantConfig.json` file inside the folder where your `.xcodeproj` is 
 Go to **Product → Scheme → Edit Scheme…**, expand **Build**, select **Pre-actions**, add a **New Run Script Action** (set **Provide build settings from** to your app target), and paste:
 
 ```sh
-PACKAGE_DIR="${BUILD_DIR%Build/*}SourcePackages/artifacts/hypersdk-ios/HyperSDK"
+PACKAGE_DIR="${OBJROOT%Build/*}SourcePackages/artifacts/hypersdk-ios/HyperSDK"
 XCFRAMEWORK_DIR="${PACKAGE_DIR}/HyperSDK.xcframework"
 FUSE_SCRIPT="${PACKAGE_DIR}/Fuse.rb"
 FUSE_MARKER="${XCFRAMEWORK_DIR}/.fuse_completed"
