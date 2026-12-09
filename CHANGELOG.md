@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [5.0.44](https://github.com/juspay/hyper-sdk-react/compare/v5.0.43...v5.0.44) (2026-12-09)
+
+
+### Features
+
+* **ios:** use HyperSDK from SPM in CocoaPods apps ([f72f067](https://github.com/juspay/hyper-sdk-react/commit/f72f0679346a7ebc19799e8689ec49752d6f4999))
+
 ### [5.0.43](https://github.com/juspay/hyper-sdk-react/compare/v5.0.42...v5.0.43) (2026-12-09)
 
 ### [5.0.42](https://github.com/juspay/hyper-sdk-react/compare/v5.0.41...v5.0.42) (2026-11-12)
