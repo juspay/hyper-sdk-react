@@ -21,16 +21,20 @@ jobs:
 
       - name: Generate GitHub app token
         id: generate_app_token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ vars.HYPER_SDK_APP_ID }}
           private-key: ${{ secrets.HYPER_SDK_APP_PRIVATE_KEY }}
+          # The token pushes the release commit and tag and creates the GitHub release.
+          permission-contents: write
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           token: ${{ steps.generate_app_token.outputs.token }}
           fetch-depth: 0
+          # The persisted token is what `git push --follow-tags` uses below.
+          persist-credentials: true
 
       - name: Install SSH key
         env:
@@ -49,7 +53,7 @@ jobs:
           chmod 644 ~/.ssh/known_hosts
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24.11.0"
           registry-url: "https://registry.npmjs.org"
@@ -77,7 +81,7 @@ jobs:
 
       - name: Conventional Changelog Action
         id: changelog
-        uses: TriPSs/conventional-changelog-action@v5.1.0
+        uses: TriPSs/conventional-changelog-action@dd734f74fce61a6e02f821ee1b5930bc79a23534 # v5.1.0
         with:
           github-token: ${{ steps.generate_app_token.outputs.token }}
           release-count: 0
@@ -98,21 +102,21 @@ jobs:
 
       - name: Run standard version
         id: standard-version
+        env:
+          RELEASE_TYPE: ${{ steps.determine-release.outputs.release_type }}
         run: |
-          npx standard-version --release-as ${{ steps.determine-release.outputs.release_type }}
+          npx standard-version --release-as "$RELEASE_TYPE"
           echo "tag_name=$(git describe --abbrev=0 --tags)" >>$GITHUB_OUTPUT
 
       - name: Push tags and changelog
         run: git push --follow-tags origin main
 
       - name: create release
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ steps.generate_app_token.outputs.token }}
-        with:
-          tag_name: "${{ steps.standard-version.outputs.tag_name }}"
-          release_name: "${{ steps.standard-version.outputs.tag_name }}"
-          body: "${{ steps.changelog.outputs.clean_changelog }}"
+          GH_TOKEN: ${{ steps.generate_app_token.outputs.token }}
+          TAG_NAME: ${{ steps.standard-version.outputs.tag_name }}
+          RELEASE_NOTES: ${{ steps.changelog.outputs.clean_changelog }}
+        run: gh release create "$TAG_NAME" --title "$TAG_NAME" --notes "$RELEASE_NOTES"
 
       - name: Publish package on NPM 📦
         run: npm publish --access public
